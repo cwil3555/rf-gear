@@ -7,22 +7,26 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState
+  useState,
 } from "react";
-import { Session, User } from "@supabase/supabase-js";
+import { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { createBrowserClient } from "@/lib/supabase";
 import { ProfileRow } from "@/types/database";
 
+type AuthStatus = "loading" | "authenticated" | "unauthenticated";
+
 interface AuthContextValue {
+  status: AuthStatus;
   user: User | null;
   profile: ProfileRow | null;
-  loading: boolean;
-  authError: string | null;
-  refreshProfile: (userId?: string) => Promise<void>;
+  loading: boolean; // kept for compatibility
+  authError: string | null; // kept for compatibility
+  refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
+  status: "loading",
   user: null,
   profile: null,
   loading: true,
@@ -48,62 +52,65 @@ async function fetchProfile(userId: string): Promise<ProfileRow | null> {
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const [status, setStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
-  const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const applySession = useCallback(async (nextSession: Session | null) => {
+  const applySession = (nextSession: Session | null) => {
     setSession(nextSession);
-    if (!nextSession?.user) {
+    if (nextSession?.user) {
+      setStatus("authenticated");
+    } else {
+      setStatus("unauthenticated");
+      setProfile(null);
+    }
+  };
+
+  const refreshProfile = useCallback(async () => {
+    if (!session?.user.id) {
       setProfile(null);
       return;
     }
-
-    // Validate restored auth state before unlocking the workspace.
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-    if (userError || !user) {
-      setSession(null);
-      setProfile(null);
-      throw new Error("Session is expired or invalid.");
-    }
-
-    const profileData = await fetchProfile(user.id);
-    setProfile(profileData);
-  }, []);
-
-  const refreshProfile = useCallback(async (userId?: string) => {
-    const id = userId ?? session?.user.id;
-    if (!id) {
-      setProfile(null);
-      return;
-    }
-    const profileData = await fetchProfile(id);
+    const profileData = await fetchProfile(session.user.id);
     setProfile(profileData);
   }, [session?.user.id]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-    setSession(null);
-    setProfile(null);
-    setAuthError(null);
   }, []);
 
   useEffect(() => {
     let active = true;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let bootstrapTimeout: ReturnType<typeof setTimeout> | null = null;
+    let authSubscription: ReturnType<typeof supabase.auth.onAuthStateChange>["data"]["subscription"] | null = null;
 
-    const bootstrapSession = async () => {
-      setLoading(true);
+    const handleAuthEvent = (
+      event: AuthChangeEvent,
+      nextSession: Session | null,
+    ) => {
+      if (!active) return;
+      if (event === "SIGNED_IN") {
+        setAuthError(null);
+        applySession(nextSession);
+      }
+      if (event === "SIGNED_OUT") {
+        setAuthError(null);
+        applySession(null);
+        if (window.location.pathname !== "/login") {
+          window.location.replace("/login");
+        }
+      }
+    };
+
+    const bootstrap = async () => {
+      setStatus("loading");
       setAuthError(null);
       try {
         const sessionResult = (await Promise.race([
           supabase.auth.getSession(),
           new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(
+            bootstrapTimeout = setTimeout(
               () => reject(new Error(SESSION_TIMEOUT_ERROR)),
               SESSION_RESTORE_TIMEOUT_MS,
             );
@@ -115,66 +122,66 @@ export function AuthProvider({ children }: PropsWithChildren) {
           throw sessionResult.error;
         }
 
-        await applySession(sessionResult.data.session);
+        applySession(sessionResult.data.session);
       } catch (error) {
         if (!active) return;
         const message =
           error instanceof Error ? error.message : "Failed to restore session.";
-        setSession(null);
-        setProfile(null);
         setAuthError(message);
+        applySession(null);
+        if (window.location.pathname !== "/login") {
+          window.location.replace("/login");
+        }
       } finally {
-        if (timeoutId) {
-          clearTimeout(timeoutId);
+        if (bootstrapTimeout) {
+          clearTimeout(bootstrapTimeout);
+          bootstrapTimeout = null;
         }
-        if (active) {
-          setLoading(false);
-        }
+        if (!active) return;
+        const { data } = supabase.auth.onAuthStateChange(handleAuthEvent);
+        authSubscription = data.subscription;
       }
     };
 
-    void bootstrapSession();
+    void bootstrap();
 
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
-      if (!active) return;
-      setLoading(true);
-      setAuthError(null);
-      try {
-        await applySession(nextSession);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Failed to restore session.";
-        setSession(null);
-        setProfile(null);
-        setAuthError(message);
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+    return () => {
+      active = false;
+      if (bootstrapTimeout) {
+        clearTimeout(bootstrapTimeout);
       }
+      authSubscription?.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user.id) {
+      setProfile(null);
+      return;
+    }
+
+    let active = true;
+    void fetchProfile(session.user.id).then((profileData) => {
+      if (!active) return;
+      setProfile(profileData);
     });
 
     return () => {
       active = false;
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-      subscription.unsubscribe();
     };
-  }, [applySession]);
+  }, [session?.user.id]);
 
   const value = useMemo(
     () => ({
+      status,
       user: session?.user ?? null,
       profile,
-      loading,
+      loading: status === "loading",
       authError,
       refreshProfile,
       signOut
     }),
-    [session, profile, loading, authError, refreshProfile, signOut]
+    [status, session, profile, authError, refreshProfile, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
