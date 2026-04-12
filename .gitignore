@@ -17,3 +17,4 @@ pnpm-debug.log*
 # editor/system files
 .DS_Store
 *.swp
+*.tsbuildinfo
