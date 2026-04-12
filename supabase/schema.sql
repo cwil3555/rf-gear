@@ -42,8 +42,19 @@ begin
     where t.typname = 'gear_status'
       and n.nspname = 'public'
   ) then
-    create type public.gear_status as enum ('missing', 'found', 'loaded');
+    create type public.gear_status as enum ('missing', 'not_needed', 'found', 'loaded');
   end if;
+end $$;
+
+-- Migration note for existing projects:
+-- Add the new status in-place without recreating the enum.
+do $$
+begin
+  begin
+    alter type public.gear_status add value 'not_needed';
+  exception
+    when duplicate_object then null;
+  end;
 end $$;
 
 create table if not exists public.gig_gear_status (

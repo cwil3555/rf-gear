@@ -5,6 +5,7 @@ import { createActivity } from "@/lib/activity";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { GearStatus, GigGearStatusRow, GigRow, GearItemRow, ProfileRow } from "@/types/database";
 import { MemberBadge } from "./member-badge";
+import { MemberFilterDropdown } from "./member-filter-dropdown";
 
 interface LoadoutBoardProps {
   activeGig: GigRow | null;
@@ -13,27 +14,42 @@ interface LoadoutBoardProps {
   statusRows: GigGearStatusRow[];
   members: ProfileRow[];
   user: ProfileRow;
+  memberFilterId: string;
+  onMemberFilterChange: (memberId: string) => void;
+  onWorkspaceRefresh?: () => Promise<void> | void;
 }
 
 interface StatusRowWithMarker extends GigGearStatusRow {
   marker: ProfileRow | null;
 }
 
-const statusCycle: GearStatus[] = ["missing", "found", "loaded"];
+const statusCycle: GearStatus[] = ["missing", "not_needed", "found", "loaded"];
 
 const statusLabel: Record<GearStatus, string> = {
   missing: "❌ Missing",
+  not_needed: "➖ Not Needed",
   found: "✋ Found",
   loaded: "✅ Loaded",
 };
 
 const statusStyles: Record<GearStatus, string> = {
   missing: "border-red-500/40 bg-red-500/10 text-red-200",
+  not_needed: "border-slate-500/40 bg-slate-600/20 text-slate-200",
   found: "border-yellow-500/40 bg-yellow-500/10 text-yellow-100",
   loaded: "border-green-500/40 bg-green-500/10 text-green-200",
 };
 
-export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, user }: LoadoutBoardProps) {
+export function LoadoutBoard({
+  activeGig,
+  gigs,
+  gearItems,
+  statusRows,
+  members,
+  user,
+  memberFilterId,
+  onMemberFilterChange,
+  onWorkspaceRefresh,
+}: LoadoutBoardProps) {
   const supabase = getSupabaseClient();
   const [localGigs, setLocalGigs] = useState(gigs);
   const [localActiveGig, setLocalActiveGig] = useState<GigRow | null>(activeGig);
@@ -46,6 +62,23 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
     })),
   );
 
+  useEffect(() => {
+    setLocalGigs(gigs);
+  }, [gigs]);
+
+  useEffect(() => {
+    setLocalActiveGig(activeGig);
+  }, [activeGig]);
+
+  useEffect(() => {
+    setStatuses(
+      statusRows.map((row) => ({
+        ...row,
+        marker: members.find((member) => member.id === row.marked_by) ?? null,
+      })),
+    );
+  }, [members, statusRows]);
+
   const statusByItem = useMemo(() => {
     if (!localActiveGig) return new Map<number, StatusRowWithMarker>();
     return new Map(
@@ -55,9 +88,17 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
     );
   }, [localActiveGig, statuses]);
 
+  const requiredItemCount = useMemo(() => {
+    if (!localActiveGig) return 0;
+    return gearItems.filter((item) => statusByItem.get(item.id)?.status !== "not_needed").length;
+  }, [gearItems, localActiveGig, statusByItem]);
+
   const loadedCount = useMemo(() => {
     if (!localActiveGig) return 0;
-    return gearItems.filter((item) => statusByItem.get(item.id)?.status === "loaded").length;
+    return gearItems.filter((item) => {
+      const status = statusByItem.get(item.id)?.status;
+      return status !== "not_needed" && status === "loaded";
+    }).length;
   }, [gearItems, localActiveGig, statusByItem]);
 
   useEffect(() => {
@@ -117,6 +158,7 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
       entityName: data.name,
       details: `Created gig at ${data.venue}`,
     });
+    await onWorkspaceRefresh?.();
   }
 
   async function activateGig(gigId: number) {
@@ -148,6 +190,7 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
       entityName: data.name,
       details: "Set as active gig",
     });
+    await onWorkspaceRefresh?.();
   }
 
   async function cycleStatus(item: GearItemRow) {
@@ -188,16 +231,36 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
       entityName: item.name,
       details: `Status changed from ${previousStatus} to ${nextStatus} for ${localActiveGig.name}`,
     });
+    await onWorkspaceRefresh?.();
   }
 
-  const totalItems = gearItems.length;
-  const progress = totalItems > 0 ? Math.round((loadedCount / totalItems) * 100) : 0;
+  const progress = requiredItemCount > 0 ? Math.round((loadedCount / requiredItemCount) * 100) : 0;
+
+  const visibleItems = useMemo(() => {
+    if (memberFilterId === "all") {
+      return gearItems;
+    }
+    return gearItems.filter((item) => {
+      const status = statusByItem.get(item.id);
+      if (!status || status.marked_by !== memberFilterId) {
+        return false;
+      }
+      return status.status === "found" || status.status === "loaded";
+    });
+  }, [gearItems, memberFilterId, statusByItem]);
 
   return (
     <div className="space-y-4">
       <section className="panel p-4">
         <h2 className="text-lg font-semibold">Gig Check</h2>
         <p className="mt-1 text-sm text-slate-400">Mark gear readiness together before the next show.</p>
+        <div className="mt-3">
+          <MemberFilterDropdown
+            members={members}
+            value={memberFilterId}
+            onChange={onMemberFilterChange}
+          />
+        </div>
       </section>
 
       <section className="panel p-4">
@@ -260,7 +323,7 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">{localActiveGig ? localActiveGig.name : "No active gig"}</h2>
           <p className="text-sm text-slate-400">
-            {loadedCount} / {totalItems} loaded
+            {loadedCount} / {requiredItemCount} loaded
           </p>
         </div>
         <div className="mt-3 h-3 rounded-full bg-slate-800">
@@ -274,7 +337,7 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
           </p>
         ) : (
           <div className="mt-4 space-y-2">
-            {gearItems.map((item) => {
+            {visibleItems.map((item) => {
               const status = statusByItem.get(item.id);
               const currentStatus = status?.status ?? "missing";
               return (
@@ -294,6 +357,11 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
                 </button>
               );
             })}
+            {visibleItems.length === 0 ? (
+              <p className="rounded-lg border border-slate-700 p-3 text-sm text-slate-400">
+                No items match the selected member filter.
+              </p>
+            ) : null}
           </div>
         )}
       </section>

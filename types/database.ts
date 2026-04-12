@@ -1,4 +1,4 @@
-export type GearStatus = "missing" | "found" | "loaded";
+export type GearStatus = "missing" | "not_needed" | "found" | "loaded";
 
 export interface Profile {
   id: string;

@@ -5,12 +5,16 @@ import { createActivity } from "@/lib/activity";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { CategoryRow, GearItemRow, ProfileRow } from "@/types/database";
 import { MemberBadge } from "./member-badge";
+import { MemberFilterDropdown } from "./member-filter-dropdown";
 
 interface GearInventoryProps {
   categories: CategoryRow[];
   gearItems: GearItemRow[];
   members: ProfileRow[];
   userId: string;
+  memberFilterId: string;
+  onMemberFilterChange: (memberId: string) => void;
+  onWorkspaceRefresh?: () => Promise<void> | void;
 }
 
 interface GearWithMember extends GearItemRow {
@@ -47,7 +51,15 @@ function sortCategories(a: CategoryRow, b: CategoryRow) {
   return a.name.localeCompare(b.name);
 }
 
-export function GearInventory({ categories, gearItems, members, userId }: GearInventoryProps) {
+export function GearInventory({
+  categories,
+  gearItems,
+  members,
+  userId,
+  memberFilterId,
+  onMemberFilterChange,
+  onWorkspaceRefresh,
+}: GearInventoryProps) {
   const supabase = getSupabaseClient();
   const [localCategories, setLocalCategories] = useState(categories);
   const [localGear, setLocalGear] = useState<GearWithMember[]>(
@@ -77,14 +89,32 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
     [localCategories],
   );
 
+  useEffect(() => {
+    setLocalCategories(categories);
+    setExpanded((prev) => ({
+      ...Object.fromEntries(categories.map((category) => [category.id, true])),
+      ...prev,
+    }));
+  }, [categories]);
+
+  useEffect(() => {
+    setLocalGear(
+      gearItems.map((item) => ({
+        ...item,
+        holder: members.find((member) => member.id === item.holder_id) ?? null,
+      })),
+    );
+  }, [gearItems, members]);
+
   const groupedGear = useMemo(() => {
     return sortedCategories.map((category) => ({
       category,
       items: localGear
+        .filter((item) => memberFilterId === "all" || item.holder_id === memberFilterId)
         .filter((item) => item.category_id === category.id)
         .sort((a, b) => a.name.localeCompare(b.name)),
     }));
-  }, [sortedCategories, localGear]);
+  }, [memberFilterId, sortedCategories, localGear]);
 
   useEffect(() => {
     if (!bulkCategoryId && sortedCategories[0]) {
@@ -133,6 +163,10 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       .filter((item): item is BulkPreviewItem => item !== null);
   }, [bulkCategoryId, bulkInput, bulkSmartParse, sortedCategories]);
 
+  async function syncWorkspaceData() {
+    await onWorkspaceRefresh?.();
+  }
+
   async function addCategory(event: FormEvent) {
     event.preventDefault();
     if (!newCategory.trim()) return;
@@ -159,6 +193,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       entityName: data.name,
       details: "Created inventory category",
     });
+    await syncWorkspaceData();
   }
 
   async function saveCategory(categoryId: number, name: string) {
@@ -184,6 +219,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       entityName: data.name,
       details: `Renamed from ${existing?.name ?? "unknown"}`,
     });
+    await syncWorkspaceData();
   }
 
   async function deleteCategory(categoryId: number) {
@@ -209,6 +245,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       entityName: category.name,
       details: "Removed inventory category",
     });
+    await syncWorkspaceData();
   }
 
   async function addGear(categoryId: number, event: FormEvent) {
@@ -240,6 +277,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       entityName: data.name,
       details: `Added to ${category?.name ?? "category"}`,
     });
+    await syncWorkspaceData();
   }
 
   async function saveGear(gearId: number, values: SaveGearValues) {
@@ -274,6 +312,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       entityName: data.name,
       details: `Updated from ${existing?.name ?? "unknown"}`,
     });
+    await syncWorkspaceData();
   }
 
   async function deleteGear(gearId: number) {
@@ -293,6 +332,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
       entityName: item.name,
       details: "Deleted inventory item",
     });
+    await syncWorkspaceData();
   }
 
   async function updateHolder(gearId: number, holderId: string | null) {
@@ -325,6 +365,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
         nextHolder?.display_name ?? "Unassigned"
       }`,
     });
+    await syncWorkspaceData();
   }
 
   async function addBulkGearItems() {
@@ -379,6 +420,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
           }),
         ),
       );
+      await syncWorkspaceData();
     }
 
     const insertPayload = bulkPreview.map((item) => {
@@ -420,6 +462,7 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
         }),
       ),
     );
+    await syncWorkspaceData();
 
     setBulkSubmitting(false);
     setBulkInput("");
@@ -428,6 +471,20 @@ export function GearInventory({ categories, gearItems, members, userId }: GearIn
 
   return (
     <div className="space-y-4">
+      <section className="panel p-4">
+        <h2 className="text-lg font-semibold">Gear Filter</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Filter inventory by member currently storing the gear.
+        </p>
+        <div className="mt-3">
+          <MemberFilterDropdown
+            members={members}
+            value={memberFilterId}
+            onChange={onMemberFilterChange}
+          />
+        </div>
+      </section>
+
       <section className="panel p-4">
         <h2 className="text-lg font-semibold">Categories</h2>
         <p className="mt-1 text-sm text-slate-400">Manage gear groupings for the whole band.</p>
