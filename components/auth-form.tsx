@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, useMemo, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase";
 import { COLOR_PALETTE } from "@/lib/constants";
 import { useAuth } from "./auth-provider";
@@ -14,8 +13,7 @@ interface AuthFormProps {
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
-  const router = useRouter();
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
   const supabase = useMemo(() => createBrowserClient(), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,12 +23,6 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [message, setMessage] = useState<string | null>(null);
 
   const isSignup = mode === "signup";
-
-  useEffect(() => {
-    if (!loading && user) {
-      router.replace("/gear");
-    }
-  }, [loading, router, user]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,8 +56,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       if (signUpError) {
         setError(signUpError.message);
       } else {
-        setMessage("Account created. Please verify your email if your Supabase project requires confirmation.");
-        router.push("/login");
+        setMessage("Account created. You can now log in.");
       }
     } else {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -76,7 +67,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       if (signInError) {
         setError(signInError.message);
       } else {
-        router.push("/");
+        setMessage("Login successful. Preparing workspace...");
       }
     }
 
@@ -137,7 +128,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         {error ? <p className="text-sm text-rose-300">{error}</p> : null}
         {message ? <p className="text-sm text-emerald-300">{message}</p> : null}
 
-        <button type="submit" className="btn-primary w-full" disabled={isLoading}>
+        <button type="submit" className="btn-primary w-full" disabled={isLoading || loading}>
           {isLoading ? "Please wait..." : isSignup ? "Create account" : "Log in"}
         </button>
       </form>
