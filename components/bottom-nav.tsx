@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { APP_TABS, DEFAULT_TAB_ID, type AppTabId } from "@/lib/constants";
@@ -9,18 +8,34 @@ import { cn } from "@/lib/utils";
 
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [activeHashTab, setActiveHashTab] = useState<AppTabId>(DEFAULT_TAB_ID);
 
   useEffect(() => {
     const syncFromHash = () => {
       const hash = window.location.hash.replace("#", "");
-      const match = APP_TABS.find((tab) => tab.id === hash);
+      const normalizedHash = hash === "loadout" ? "gigcheck" : hash;
+      const match = APP_TABS.find((tab) => tab.id === normalizedHash);
       setActiveHashTab(match?.id ?? DEFAULT_TAB_ID);
     };
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
   }, []);
+
+  const handleTabClick = (tabId: AppTabId) => {
+    if (pathname !== "/gear") {
+      router.push(`/gear#${tabId}`);
+      return;
+    }
+
+    const nextHash = `#${tabId}`;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, "", nextHash);
+      window.dispatchEvent(new Event("hashchange"));
+    }
+    setActiveHashTab(tabId);
+  };
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/70 bg-slate-950/95 backdrop-blur">
@@ -33,16 +48,16 @@ export function BottomNav() {
 
           return (
             <li key={tab.id}>
-              <Link
-                href={`/gear#${tab.id}`}
-                scroll={false}
+              <button
+                type="button"
+                onClick={() => handleTabClick(tab.id)}
                 className={cn(
-                  "flex min-h-16 items-center justify-center px-1 py-3 text-center text-xs font-semibold tracking-wide text-slate-400 transition",
+                  "flex min-h-16 w-full items-center justify-center px-1 py-3 text-center text-xs font-semibold tracking-wide text-slate-400 transition",
                   active ? "text-sky-300" : "hover:text-slate-100",
                 )}
               >
                 {tab.label}
-              </Link>
+              </button>
             </li>
           );
         })}

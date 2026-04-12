@@ -20,7 +20,7 @@ export function DashboardSummary({ currentProfile, activities, profiles }: Dashb
       <section className="rounded-2xl border border-white/10 bg-slate-900/80 p-4 shadow-lg shadow-slate-950/30">
         <h2 className="text-lg font-semibold text-slate-100">Welcome back, {currentProfile.display_name}</h2>
         <p className="mt-2 text-sm text-slate-300">
-          Running From Gear keeps your inventory, loadout status, songs, setlists, and activity in sync for the whole
+          Running From Gear keeps your inventory, gig check status, songs, setlists, and activity in sync for the whole
           band.
         </p>
       </section>

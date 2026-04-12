@@ -196,6 +196,11 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
   return (
     <div className="space-y-4">
       <section className="panel p-4">
+        <h2 className="text-lg font-semibold">Gig Check</h2>
+        <p className="mt-1 text-sm text-slate-400">Mark gear readiness together before the next show.</p>
+      </section>
+
+      <section className="panel p-4">
         <h2 className="text-lg font-semibold">Gigs</h2>
         <p className="mt-1 text-sm text-slate-400">Create gigs and choose which one is currently active.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -265,7 +270,7 @@ export function LoadoutBoard({ activeGig, gigs, gearItems, statusRows, members, 
 
         {!localActiveGig ? (
           <p className="mt-4 rounded-lg border border-slate-700 p-3 text-sm text-slate-300">
-            Set a gig as active to begin tracking loadout status.
+            Set a gig as active to begin tracking gig check status.
           </p>
         ) : (
           <div className="mt-4 space-y-2">

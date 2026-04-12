@@ -37,7 +37,7 @@ Running From Gear is a mobile-first band operations tool built with Next.js 14, 
 
 - Supabase Auth (email/password) with member profile onboarding (display name + unique member color)
 - Gear inventory grouped by categories with inline add/edit/delete and holder assignment
-- Gig loadout board with 3-state status cycle and realtime sync
+- Gig Check board with 3-state status cycle and realtime sync
 - Songs manager with markdown chord charts
 - Setlists per gig with drag-and-drop ordering
 - Activity feed with filters by member/entity and dashboard summary

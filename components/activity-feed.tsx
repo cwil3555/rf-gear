@@ -16,7 +16,7 @@ const ENTITY_OPTIONS = [
   { value: "song", label: "Songs" },
   { value: "gig", label: "Gigs" },
   { value: "setlist", label: "Setlists" },
-  { value: "gig_gear_status", label: "Loadout" },
+  { value: "gig_gear_status", label: "Gig Check" },
 ];
 
 const ACTION_EMOJI: Record<string, string> = {
