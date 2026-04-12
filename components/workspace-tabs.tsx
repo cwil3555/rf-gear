@@ -25,7 +25,10 @@ import type {
 function getTabFromHash(): AppTabId {
   if (typeof window === "undefined") return DEFAULT_TAB_ID;
   const hash = window.location.hash.replace("#", "");
-  return APP_TABS.some((tab) => tab.id === hash) ? (hash as AppTabId) : DEFAULT_TAB_ID;
+  const normalizedHash = hash === "loadout" ? "gigcheck" : hash;
+  return APP_TABS.some((tab) => tab.id === normalizedHash)
+    ? (normalizedHash as AppTabId)
+    : DEFAULT_TAB_ID;
 }
 
 export function WorkspaceTabs() {
@@ -124,7 +127,7 @@ export function WorkspaceTabs() {
         <GearInventory categories={categories} gearItems={gearItems} members={members} userId={user.id} />
       </section>
 
-      <section className={activeTab === "loadout" ? "block" : "hidden"}>
+      <section className={activeTab === "gigcheck" ? "block" : "hidden"}>
         <LoadoutBoard
           activeGig={activeGig}
           gigs={gigs}

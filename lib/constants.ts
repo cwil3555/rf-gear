@@ -1,7 +1,7 @@
 export const APP_NAME = "Running From Gear";
 export const APP_TABS = [
   { id: "gear", route: "/gear", label: "Gear" },
-  { id: "loadout", route: "/loadout", label: "Loadout" },
+  { id: "gigcheck", route: "/gigcheck", label: "Gig Check" },
   { id: "songs", route: "/songs", label: "Songs" },
   { id: "setlists", route: "/setlists", label: "Setlists" },
   { id: "activity", route: "/activity", label: "Activity" },

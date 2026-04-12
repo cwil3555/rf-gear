@@ -284,7 +284,7 @@ create policy "authenticated users can mutate activity"
   using (true)
   with check (true);
 
--- Realtime publication setup for loadout statuses.
+-- Realtime publication setup for gig check statuses.
 do $$
 begin
   if not exists (
