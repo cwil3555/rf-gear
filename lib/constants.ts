@@ -1,11 +1,14 @@
 export const APP_NAME = "Running From Gear";
 export const APP_TABS = [
-  { href: "/gear", label: "Gear" },
-  { href: "/loadout", label: "Loadout" },
-  { href: "/songs", label: "Songs" },
-  { href: "/setlists", label: "Setlists" },
-  { href: "/activity", label: "Activity" },
+  { id: "gear", route: "/gear", label: "Gear" },
+  { id: "loadout", route: "/loadout", label: "Loadout" },
+  { id: "songs", route: "/songs", label: "Songs" },
+  { id: "setlists", route: "/setlists", label: "Setlists" },
+  { id: "activity", route: "/activity", label: "Activity" },
 ] as const;
+
+export type AppTabId = (typeof APP_TABS)[number]["id"];
+export const DEFAULT_TAB_ID: AppTabId = "gear";
 
 export const COLOR_PALETTE = [
   "#EF4444", // red

@@ -175,12 +175,12 @@ create trigger set_gig_gear_status_updated_at
 -- Seed starter categories.
 insert into public.categories (name, sort_order)
 values
-  ('Guitars', 1),
-  ('Amps', 2),
-  ('Cables', 3),
-  ('Mics', 4),
-  ('Drums', 5),
-  ('Misc', 6)
+  ('Guitars', 0),
+  ('Amps', 0),
+  ('Cables', 0),
+  ('Mics', 0),
+  ('Drums', 0),
+  ('Misc', 0)
 on conflict (name) do nothing;
 
 -- RLS
