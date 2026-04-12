@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { APP_TABS, DEFAULT_TAB_ID, type AppTabId } from "@/lib/constants";
@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 export function BottomNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const [activeHashTab, setActiveHashTab] = useState<AppTabId>(DEFAULT_TAB_ID);
 
   useEffect(() => {
@@ -25,16 +24,21 @@ export function BottomNav() {
 
   const handleTabClick = (tabId: AppTabId) => {
     if (pathname !== "/gear") {
-      router.push(`/gear#${tabId}`);
+      window.location.replace(`/gear#${tabId}`);
       return;
     }
 
-    const nextHash = `#${tabId}`;
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, "", nextHash);
-      window.dispatchEvent(new Event("hashchange"));
-    }
     setActiveHashTab(tabId);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}#${tabId}`,
+    );
+    window.dispatchEvent(
+      new CustomEvent<AppTabId>("workspace-tab-select", {
+        detail: tabId,
+      }),
+    );
   };
 
   return (

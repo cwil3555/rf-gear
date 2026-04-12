@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createActivity } from "@/lib/activity";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { GigRow, SetlistItemRow, SetlistRow, SongRow } from "@/types/database";
@@ -26,6 +26,7 @@ interface SetlistsManagerProps {
   setlists: SetlistRow[];
   setlistItems: SetlistItemRow[];
   userId: string;
+  onWorkspaceRefresh?: () => Promise<void> | void;
 }
 
 interface SelectedSetlistState {
@@ -78,6 +79,7 @@ export function SetlistsManager({
   setlists,
   setlistItems,
   userId,
+  onWorkspaceRefresh,
 }: SetlistsManagerProps) {
   const supabase = getSupabaseClient();
   const [localSetlists, setLocalSetlists] = useState(setlists);
@@ -89,6 +91,14 @@ export function SetlistsManager({
   const [newSongId, setNewSongId] = useState<string>(songs[0] ? String(songs[0].id) : "");
   const [error, setError] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  useEffect(() => {
+    setLocalSetlists(setlists);
+  }, [setlists]);
+
+  useEffect(() => {
+    setLocalItems(setlistItems);
+  }, [setlistItems]);
 
   const selectedState = useMemo<SelectedSetlistState | null>(() => {
     if (!selectedSetlistId) return null;
@@ -131,6 +141,7 @@ export function SetlistsManager({
       entityName: `Setlist for ${gig.name}`,
       details: `Created for ${gig.venue}`,
     });
+    await onWorkspaceRefresh?.();
   }
 
   async function addSongToSetlist(event: FormEvent) {
@@ -164,6 +175,7 @@ export function SetlistsManager({
       entityName: song.title,
       details: `Added to setlist #${selectedState.setlist.id}`,
     });
+    await onWorkspaceRefresh?.();
   }
 
   async function removeItem(itemId: number) {
@@ -184,6 +196,7 @@ export function SetlistsManager({
       entityName: song?.title ?? "Song",
       details: "Removed from setlist",
     });
+    await onWorkspaceRefresh?.();
   }
 
   async function reorderSetlist(items: SetlistItemRow[]) {
@@ -221,6 +234,7 @@ export function SetlistsManager({
       entityName: `Setlist #${selectedState.setlist.id}`,
       details: "Reordered songs",
     });
+    await onWorkspaceRefresh?.();
   }
 
   const gigById = useMemo(() => new Map(gigs.map((gig) => [gig.id, gig])), [gigs]);

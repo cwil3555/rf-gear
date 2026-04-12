@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { ActivityFeed } from "@/components/activity-feed";
 import { DashboardSummary } from "@/components/dashboard-summary";
@@ -32,9 +32,11 @@ function getTabFromHash(): AppTabId {
 }
 
 export function WorkspaceTabs() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const supabase = useMemo(() => getSupabaseClient(), []);
   const [activeTab, setActiveTab] = useState<AppTabId>(getTabFromHash);
+  const [gearMemberFilterId, setGearMemberFilterId] = useState<string>("all");
+  const [gigCheckMemberFilterId, setGigCheckMemberFilterId] = useState<string>("all");
   const [members, setMembers] = useState<ProfileRow[]>([]);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [gearItems, setGearItems] = useState<GearItemRow[]>([]);
@@ -47,72 +49,93 @@ export function WorkspaceTabs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const refreshWorkspaceData = useCallback(async () => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const [
+      { data: memberData, error: memberError },
+      { data: categoryData, error: categoryError },
+      { data: gearData, error: gearError },
+      { data: gigData, error: gigError },
+      { data: statusData, error: statusError },
+      { data: songData, error: songError },
+      { data: setlistData, error: setlistError },
+      { data: setlistItemData, error: setlistItemError },
+      { data: activityData, error: activityError },
+    ] = await Promise.all([
+      supabase.from("profiles").select("*").order("display_name"),
+      supabase.from("categories").select("*"),
+      supabase.from("gear_items").select("*"),
+      supabase.from("gigs").select("*").order("date", { ascending: false }),
+      supabase.from("gig_gear_status").select("*"),
+      supabase.from("songs").select("*").order("title"),
+      supabase.from("setlists").select("*").order("created_at", { ascending: false }),
+      supabase.from("setlist_items").select("*"),
+      supabase.from("activity_log").select("*").order("created_at", { ascending: false }).limit(300),
+    ]);
+
+    const firstError =
+      memberError ??
+      categoryError ??
+      gearError ??
+      gigError ??
+      statusError ??
+      songError ??
+      setlistError ??
+      setlistItemError ??
+      activityError;
+
+    if (firstError) {
+      setError(firstError.message);
+    } else {
+      setMembers(memberData ?? []);
+      setCategories(categoryData ?? []);
+      setGearItems(gearData ?? []);
+      setGigs(gigData ?? []);
+      setStatusRows(statusData ?? []);
+      setSongs(songData ?? []);
+      setSetlists(setlistData ?? []);
+      setSetlistItems(setlistItemData ?? []);
+      setActivities(activityData ?? []);
+      setError(null);
+    }
+    setLoading(false);
+  }, [supabase, user]);
+
   useEffect(() => {
     const syncFromHash = () => setActiveTab(getTabFromHash());
+    const syncFromTabEvent = (event: Event) => {
+      const tabId = (event as CustomEvent<AppTabId>).detail;
+      setActiveTab(tabId);
+    };
+
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
-    return () => window.removeEventListener("hashchange", syncFromHash);
+    window.addEventListener("workspace-tab-select", syncFromTabEvent as EventListener);
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      window.removeEventListener("workspace-tab-select", syncFromTabEvent as EventListener);
+    };
   }, []);
 
   useEffect(() => {
-    async function loadAllData() {
-      if (!user) return;
-      setLoading(true);
-      const [
-        { data: memberData, error: memberError },
-        { data: categoryData, error: categoryError },
-        { data: gearData, error: gearError },
-        { data: gigData, error: gigError },
-        { data: statusData, error: statusError },
-        { data: songData, error: songError },
-        { data: setlistData, error: setlistError },
-        { data: setlistItemData, error: setlistItemError },
-        { data: activityData, error: activityError },
-      ] = await Promise.all([
-        supabase.from("profiles").select("*").order("display_name"),
-        supabase.from("categories").select("*"),
-        supabase.from("gear_items").select("*"),
-        supabase.from("gigs").select("*").order("date", { ascending: false }),
-        supabase.from("gig_gear_status").select("*"),
-        supabase.from("songs").select("*").order("title"),
-        supabase.from("setlists").select("*").order("created_at", { ascending: false }),
-        supabase.from("setlist_items").select("*"),
-        supabase.from("activity_log").select("*").order("created_at", { ascending: false }).limit(300),
-      ]);
-
-      const firstError =
-        memberError ??
-        categoryError ??
-        gearError ??
-        gigError ??
-        statusError ??
-        songError ??
-        setlistError ??
-        setlistItemError ??
-        activityError;
-
-      if (firstError) {
-        setError(firstError.message);
-      } else {
-        setMembers(memberData ?? []);
-        setCategories(categoryData ?? []);
-        setGearItems(gearData ?? []);
-        setGigs(gigData ?? []);
-        setStatusRows(statusData ?? []);
-        setSongs(songData ?? []);
-        setSetlists(setlistData ?? []);
-        setSetlistItems(setlistItemData ?? []);
-        setActivities(activityData ?? []);
-        setError(null);
-      }
+    if (authLoading) {
+      return;
+    }
+    if (!user) {
       setLoading(false);
+      return;
     }
 
-    void loadAllData();
-  }, [supabase, user]);
+    void refreshWorkspaceData();
+  }, [authLoading, refreshWorkspaceData, user]);
 
+  if (authLoading || loading) return <p className="text-sm text-slate-400">Loading workspace...</p>;
   if (!user) return null;
-  if (loading) return <p className="text-sm text-slate-400">Loading workspace...</p>;
   if (error) return <p className="text-sm text-red-300">{error}</p>;
 
   const profile = members.find((member) => member.id === user.id);
@@ -124,7 +147,15 @@ export function WorkspaceTabs() {
     <div className="pb-20">
       <section className={activeTab === "gear" ? "block space-y-4" : "hidden"}>
         <DashboardSummary currentProfile={profile} activities={activities} profiles={members} />
-        <GearInventory categories={categories} gearItems={gearItems} members={members} userId={user.id} />
+        <GearInventory
+          categories={categories}
+          gearItems={gearItems}
+          members={members}
+          userId={user.id}
+          memberFilterId={gearMemberFilterId}
+          onMemberFilterChange={setGearMemberFilterId}
+          onWorkspaceRefresh={refreshWorkspaceData}
+        />
       </section>
 
       <section className={activeTab === "gigcheck" ? "block" : "hidden"}>
@@ -135,6 +166,9 @@ export function WorkspaceTabs() {
           statusRows={statusRows}
           members={members}
           user={profile}
+          memberFilterId={gigCheckMemberFilterId}
+          onMemberFilterChange={setGigCheckMemberFilterId}
+          onWorkspaceRefresh={refreshWorkspaceData}
         />
       </section>
 
@@ -143,7 +177,7 @@ export function WorkspaceTabs() {
           <h2 className="text-lg font-semibold">Songs</h2>
           <p className="mt-1 text-sm text-slate-400">Maintain chord charts, keys, and tempo for your catalog.</p>
         </section>
-        <SongsManager songs={songs} userId={user.id} />
+        <SongsManager songs={songs} userId={user.id} onWorkspaceRefresh={refreshWorkspaceData} />
       </section>
 
       <section className={activeTab === "setlists" ? "block space-y-4" : "hidden"}>
@@ -155,6 +189,7 @@ export function WorkspaceTabs() {
           setlists={setlists}
           setlistItems={setlistItems}
           userId={user.id}
+          onWorkspaceRefresh={refreshWorkspaceData}
         />
       </section>
 

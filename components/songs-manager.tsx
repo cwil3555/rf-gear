@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import { createActivity } from "@/lib/activity";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -9,6 +9,7 @@ import type { SongRow } from "@/types/database";
 interface SongsManagerProps {
   songs: SongRow[];
   userId: string;
+  onWorkspaceRefresh?: () => Promise<void> | void;
 }
 
 interface SongDraft {
@@ -38,7 +39,7 @@ function toDraft(song?: SongRow): SongDraft {
   };
 }
 
-export function SongsManager({ songs, userId }: SongsManagerProps) {
+export function SongsManager({ songs, userId, onWorkspaceRefresh }: SongsManagerProps) {
   const supabase = getSupabaseClient();
   const [localSongs, setLocalSongs] = useState(songs);
   const [selectedSongId, setSelectedSongId] = useState<number | null>(songs[0]?.id ?? null);
@@ -50,6 +51,24 @@ export function SongsManager({ songs, userId }: SongsManagerProps) {
     () => localSongs.find((song) => song.id === selectedSongId) ?? null,
     [localSongs, selectedSongId],
   );
+
+  useEffect(() => {
+    setLocalSongs(songs);
+    if (songs.length === 0) {
+      setSelectedSongId(null);
+      setDraft(emptyDraft);
+      setIsCreating(true);
+      return;
+    }
+    const fallback = songs[0];
+    setSelectedSongId((prev) => {
+      if (prev && songs.some((song) => song.id === prev)) {
+        return prev;
+      }
+      return fallback.id;
+    });
+    setDraft((prev) => (prev.title ? prev : toDraft(fallback)));
+  }, [songs]);
 
   async function saveSong(event: FormEvent) {
     event.preventDefault();
@@ -85,6 +104,7 @@ export function SongsManager({ songs, userId }: SongsManagerProps) {
         entityName: data.title,
         details: "Created song",
       });
+      await onWorkspaceRefresh?.();
       return;
     }
 
@@ -107,6 +127,7 @@ export function SongsManager({ songs, userId }: SongsManagerProps) {
       entityName: data.title,
       details: "Updated chord chart or metadata",
     });
+    await onWorkspaceRefresh?.();
   }
 
   async function deleteSong(songId: number) {
@@ -131,6 +152,7 @@ export function SongsManager({ songs, userId }: SongsManagerProps) {
       entityName: song.title,
       details: "Removed song",
     });
+    await onWorkspaceRefresh?.();
   }
 
   const preview = marked.parse(draft.chord_chart || "_No chart yet._", { async: false });

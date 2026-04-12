@@ -8,18 +8,18 @@ import { useAuth } from "./auth-provider";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { user, profile, loading, signOut } = useAuth();
+  const { user, profile, loading, authError, signOut } = useAuth();
 
   useEffect(() => {
     if (loading) return;
-    if (!user) {
+    if (authError || !user) {
       router.replace("/login");
       return;
     }
     if (!profile) {
       router.replace("/signup");
     }
-  }, [loading, profile, router, user]);
+  }, [authError, loading, profile, router, user]);
 
   if (loading || !user || !profile) {
     return (
