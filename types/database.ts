@@ -76,26 +76,51 @@ export interface ActivityLog {
 
 export interface Database {
   public: {
+    Enums: {
+      gear_status: GearStatus;
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    CompositeTypes: Record<string, never>;
     Tables: {
       profiles: {
         Row: Profile;
         Insert: Omit<Profile, "created_at"> & { created_at?: string };
         Update: Partial<Omit<Profile, "id">>;
+        Relationships: [];
       };
       categories: {
         Row: Category;
         Insert: Omit<Category, "id">;
         Update: Partial<Omit<Category, "id">>;
+        Relationships: [];
       };
       gear_items: {
         Row: GearItem;
         Insert: Omit<GearItem, "id" | "created_at"> & { created_at?: string };
         Update: Partial<Omit<GearItem, "id" | "created_at">>;
+        Relationships: [
+          {
+            foreignKeyName: "gear_items_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gear_items_holder_id_fkey";
+            columns: ["holder_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       gigs: {
         Row: Gig;
         Insert: Omit<Gig, "id" | "created_at"> & { created_at?: string };
         Update: Partial<Omit<Gig, "id" | "created_at">>;
+        Relationships: [];
       };
       gig_gear_status: {
         Row: GigGearStatus;
@@ -103,26 +128,84 @@ export interface Database {
         Update: Partial<Omit<GigGearStatus, "id" | "gig_id" | "gear_item_id">> & {
           updated_at?: string;
         };
+        Relationships: [
+          {
+            foreignKeyName: "gig_gear_status_gig_id_fkey";
+            columns: ["gig_id"];
+            isOneToOne: false;
+            referencedRelation: "gigs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gig_gear_status_gear_item_id_fkey";
+            columns: ["gear_item_id"];
+            isOneToOne: false;
+            referencedRelation: "gear_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gig_gear_status_marked_by_fkey";
+            columns: ["marked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       songs: {
         Row: Song;
         Insert: Omit<Song, "id" | "created_at"> & { created_at?: string };
         Update: Partial<Omit<Song, "id" | "created_at">>;
+        Relationships: [];
       };
       setlists: {
         Row: Setlist;
         Insert: Omit<Setlist, "id" | "created_at"> & { created_at?: string };
         Update: Partial<Omit<Setlist, "id" | "created_at">>;
+        Relationships: [
+          {
+            foreignKeyName: "setlists_gig_id_fkey";
+            columns: ["gig_id"];
+            isOneToOne: false;
+            referencedRelation: "gigs";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       setlist_items: {
         Row: SetlistItem;
         Insert: Omit<SetlistItem, "id">;
         Update: Partial<Omit<SetlistItem, "id" | "setlist_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "setlist_items_setlist_id_fkey";
+            columns: ["setlist_id"];
+            isOneToOne: false;
+            referencedRelation: "setlists";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "setlist_items_song_id_fkey";
+            columns: ["song_id"];
+            isOneToOne: false;
+            referencedRelation: "songs";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       activity_log: {
         Row: ActivityLog;
         Insert: Omit<ActivityLog, "id" | "created_at"> & { created_at?: string };
         Update: Partial<Omit<ActivityLog, "id" | "user_id" | "created_at">>;
+        Relationships: [
+          {
+            foreignKeyName: "activity_log_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
   };

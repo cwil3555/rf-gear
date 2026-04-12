@@ -46,7 +46,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
     if (isSignup) {
       const { data: existingProfiles } = await supabase.from("profiles").select("color");
-      const taken = new Set((existingProfiles ?? []).map((entry) => entry.color.toLowerCase()));
+      const taken = new Set((existingProfiles ?? []).map((entry: { color: string }) => entry.color.toLowerCase()));
       const color =
         COLOR_PALETTE.find((candidate) => !taken.has(candidate.toLowerCase())) ??
         COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];

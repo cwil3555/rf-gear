@@ -2,6 +2,7 @@
 
 import {
   type PropsWithChildren,
+  useCallback,
   createContext,
   useContext,
   useEffect,
@@ -47,7 +48,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const refreshProfile = async (userId?: string) => {
+  const refreshProfile = useCallback(async (userId?: string) => {
     const id = userId ?? session?.user.id;
     if (!id) {
       setProfile(null);
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     const profileData = await fetchProfile(id);
     setProfile(profileData);
-  };
+  }, [session?.user.id]);
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -92,7 +93,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [refreshProfile]);
 
   const value = useMemo(
     () => ({
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       refreshProfile,
       signOut
     }),
-    [session, profile, loading]
+    [session, profile, loading, refreshProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

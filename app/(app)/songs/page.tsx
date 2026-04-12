@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SongsManager } from "@/components/songs-manager";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useAuth } from "@/components/auth-provider";
@@ -8,7 +8,7 @@ import type { SongRow } from "@/types/database";
 
 export default function SongsPage() {
   const { user } = useAuth();
-  const supabase = getSupabaseClient();
+  const supabase = useMemo(() => getSupabaseClient(), []);
   const [songs, setSongs] = useState<SongRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export default function SongsPage() {
       setLoading(false);
     }
     void load();
-  }, [user]);
+  }, [supabase, user]);
 
   if (!user) return null;
   if (loading) return <p className="text-sm text-slate-400">Loading songs...</p>;

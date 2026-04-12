@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LoadoutBoard } from "@/components/loadout-board";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useAuth } from "@/components/auth-provider";
@@ -8,7 +8,7 @@ import type { GearItemRow, GigGearStatusRow, GigRow, ProfileRow } from "@/types/
 
 export default function LoadoutPage() {
   const { user } = useAuth();
-  const supabase = getSupabaseClient();
+  const supabase = useMemo(() => getSupabaseClient(), []);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [gigs, setGigs] = useState<GigRow[]>([]);
   const [gearItems, setGearItems] = useState<GearItemRow[]>([]);
@@ -45,7 +45,7 @@ export default function LoadoutPage() {
     }
 
     void load();
-  }, [user]);
+  }, [supabase, user]);
 
   if (!user) return null;
   if (loading) return <p className="text-sm text-slate-400">Loading loadout...</p>;

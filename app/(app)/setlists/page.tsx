@@ -39,7 +39,7 @@ export default function SetlistsPage() {
       setLoading(false);
     }
     void load();
-  }, [user]);
+  }, [supabase, user]);
 
   if (!user) return null;
   if (loading) return <p className="text-sm text-slate-400">Loading setlists...</p>;

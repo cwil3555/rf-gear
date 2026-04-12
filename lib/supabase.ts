@@ -1,7 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/types/database";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-let browserClient: ReturnType<typeof createClient<Database>> | null = null;
+let browserClient: SupabaseClient | null = null;
 
 function getEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -18,7 +17,7 @@ function getEnv() {
 
 export function createBrowserClient() {
   const { url, key } = getEnv();
-  return createClient<Database>(url, key, {
+  return createClient(url, key, {
     auth: {
       autoRefreshToken: true,
       persistSession: true,
@@ -37,7 +36,7 @@ export function getSupabaseClient() {
 
 export function createServerSupabaseClient() {
   const { url, key } = getEnv();
-  return createClient<Database>(url, key, {
+  return createClient(url, key, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,

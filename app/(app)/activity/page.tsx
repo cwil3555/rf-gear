@@ -8,7 +8,7 @@ import { useAuth } from "@/components/auth-provider";
 
 export default function ActivityPage() {
   const { user } = useAuth();
-  const supabase = getSupabaseClient();
+  const [supabase] = useState(() => getSupabaseClient());
   const [members, setMembers] = useState<ProfileRow[]>([]);
   const [activities, setActivities] = useState<ActivityLogRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,7 +33,7 @@ export default function ActivityPage() {
       setLoading(false);
     }
     void load();
-  }, [user]);
+  }, [supabase, user]);
 
   if (!user) return null;
   if (loading) return <p className="text-sm text-slate-400">Loading activity...</p>;

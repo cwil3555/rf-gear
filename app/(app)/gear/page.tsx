@@ -43,7 +43,7 @@ export default function GearPage() {
     }
 
     void load();
-  }, [user]);
+  }, [supabase, user]);
 
   if (!user) return null;
   if (loading) return <p className="text-sm text-slate-400">Loading gear...</p>;
