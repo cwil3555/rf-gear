@@ -1,192 +1,125 @@
 "use client";
 
-import {
-  type PropsWithChildren,
-  useCallback,
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-import { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
-import { createBrowserClient } from "@/lib/supabase";
-import { ProfileRow } from "@/types/database";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import { Session, User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 
-type AuthStatus = "loading" | "authenticated" | "unauthenticated";
+type AuthState = "loading" | "authenticated" | "unauthenticated";
 
-interface AuthContextValue {
-  status: AuthStatus;
+interface Profile {
+  id: string;
+  display_name: string;
+  color: string;
+}
+
+interface AuthContextType {
+  authState: AuthState;
+  loading: boolean;
   user: User | null;
-  profile: ProfileRow | null;
-  loading: boolean; // kept for compatibility
-  authError: string | null; // kept for compatibility
-  refreshProfile: () => Promise<void>;
+  session: Session | null;
+  profile: Profile | null;
+  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signUp: (
+    email: string,
+    password: string,
+    displayName: string,
+    color: string,
+  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue>({
-  status: "loading",
-  user: null,
-  profile: null,
-  loading: true,
-  authError: null,
-  refreshProfile: async () => undefined,
-  signOut: async () => undefined
-});
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const supabase = createBrowserClient();
-const SESSION_RESTORE_TIMEOUT_MS = 5000;
-const SESSION_TIMEOUT_ERROR = "Session restoration timed out.";
-
-async function fetchProfile(userId: string): Promise<ProfileRow | null> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) {
-    return null;
-  }
-  return data;
-}
-
-export function AuthProvider({ children }: PropsWithChildren) {
-  const [status, setStatus] = useState<AuthStatus>("loading");
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [authState, setAuthState] = useState<AuthState>("loading");
+  const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<ProfileRow | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
-  const applySession = (nextSession: Session | null) => {
-    setSession(nextSession);
-    if (nextSession?.user) {
-      setStatus("authenticated");
+  const fetchProfile = useCallback(async (userId: string) => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .single();
+    return data as Profile | null;
+  }, []);
+
+  const handleSession = useCallback(async (newSession: Session | null) => {
+    if (newSession?.user) {
+      setSession(newSession);
+      setUser(newSession.user);
+      const p = await fetchProfile(newSession.user.id);
+      setProfile(p);
+      setAuthState("authenticated");
     } else {
-      setStatus("unauthenticated");
+      setSession(null);
+      setUser(null);
       setProfile(null);
+      setAuthState("unauthenticated");
     }
-  };
-
-  const refreshProfile = useCallback(async () => {
-    if (!session?.user.id) {
-      setProfile(null);
-      return;
-    }
-    const profileData = await fetchProfile(session.user.id);
-    setProfile(profileData);
-  }, [session?.user.id]);
-
-  const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
-  }, []);
+  }, [fetchProfile]);
 
   useEffect(() => {
-    let active = true;
-    let bootstrapTimeout: ReturnType<typeof setTimeout> | null = null;
-    let authSubscription: ReturnType<typeof supabase.auth.onAuthStateChange>["data"]["subscription"] | null = null;
+    let mounted = true;
 
-    const handleAuthEvent = (
-      event: AuthChangeEvent,
-      nextSession: Session | null,
-    ) => {
-      if (!active) return;
-      if (event === "SIGNED_IN") {
-        setAuthError(null);
-        applySession(nextSession);
-      }
-      if (event === "SIGNED_OUT") {
-        setAuthError(null);
-        applySession(null);
-        if (window.location.pathname !== "/login") {
-          window.location.replace("/login");
-        }
-      }
-    };
-
-    const bootstrap = async () => {
-      setStatus("loading");
-      setAuthError(null);
-      try {
-        const sessionResult = (await Promise.race([
-          supabase.auth.getSession(),
-          new Promise<never>((_, reject) => {
-            bootstrapTimeout = setTimeout(
-              () => reject(new Error(SESSION_TIMEOUT_ERROR)),
-              SESSION_RESTORE_TIMEOUT_MS,
-            );
-          }),
-        ])) as Awaited<ReturnType<typeof supabase.auth.getSession>>;
-
-        if (!active) return;
-        if (sessionResult.error) {
-          throw sessionResult.error;
-        }
-
-        applySession(sessionResult.data.session);
-      } catch (error) {
-        if (!active) return;
-        const message =
-          error instanceof Error ? error.message : "Failed to restore session.";
-        setAuthError(message);
-        applySession(null);
-        if (window.location.pathname !== "/login") {
-          window.location.replace("/login");
-        }
-      } finally {
-        if (bootstrapTimeout) {
-          clearTimeout(bootstrapTimeout);
-          bootstrapTimeout = null;
-        }
-        if (!active) return;
-        const { data } = supabase.auth.onAuthStateChange(handleAuthEvent);
-        authSubscription = data.subscription;
-      }
-    };
-
-    void bootstrap();
-
-    return () => {
-      active = false;
-      if (bootstrapTimeout) {
-        clearTimeout(bootstrapTimeout);
-      }
-      authSubscription?.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!session?.user.id) {
-      setProfile(null);
-      return;
-    }
-
-    let active = true;
-    void fetchProfile(session.user.id).then((profileData) => {
-      if (!active) return;
-      setProfile(profileData);
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (mounted) void handleSession(s);
     });
 
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, s) => {
+        if (!mounted) return;
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+          void handleSession(s);
+        }
+      },
+    );
+
     return () => {
-      active = false;
+      mounted = false;
+      subscription.unsubscribe();
     };
-  }, [session?.user.id]);
+  }, [handleSession]);
 
-  const value = useMemo(
-    () => ({
-      status,
-      user: session?.user ?? null,
-      profile,
-      loading: status === "loading",
-      authError,
-      refreshProfile,
-      signOut
-    }),
-    [status, session, profile, authError, refreshProfile, signOut]
+  async function signIn(email: string, password: string) {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    return { error: error?.message ?? null };
+  }
+
+  async function signUp(email: string, password: string, displayName: string, color: string) {
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { display_name: displayName, color } },
+    });
+    return { error: error?.message ?? null };
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{
+        authState,
+        loading: authState === "loading",
+        user,
+        session,
+        profile,
+        signIn,
+        signUp,
+        signOut,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
 }
