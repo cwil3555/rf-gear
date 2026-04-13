@@ -6,6 +6,7 @@ import { ActivityFeed } from "@/components/activity-feed";
 import { DashboardSummary } from "@/components/dashboard-summary";
 import { GearInventory } from "@/components/gear-inventory";
 import { LoadoutBoard } from "@/components/loadout-board";
+import { RehearsalScheduler } from "@/components/rehearsal-scheduler";
 import { SetlistsManager } from "@/components/setlists-manager";
 import { SongsManager } from "@/components/songs-manager";
 import { APP_TABS, DEFAULT_TAB_ID, type AppTabId } from "@/lib/constants";
@@ -17,6 +18,7 @@ import type {
   GigGearStatusRow,
   GigRow,
   ProfileRow,
+  RehearsalRow,
   SetlistItemRow,
   SetlistRow,
   SongRow,
@@ -45,6 +47,7 @@ export function WorkspaceTabs() {
   const [songs, setSongs] = useState<SongRow[]>([]);
   const [setlists, setSetlists] = useState<SetlistRow[]>([]);
   const [setlistItems, setSetlistItems] = useState<SetlistItemRow[]>([]);
+  const [rehearsals, setRehearsals] = useState<RehearsalRow[]>([]);
   const [activities, setActivities] = useState<ActivityLogRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +68,7 @@ export function WorkspaceTabs() {
       { data: songData, error: songError },
       { data: setlistData, error: setlistError },
       { data: setlistItemData, error: setlistItemError },
+      { data: rehearsalData, error: rehearsalError },
       { data: activityData, error: activityError },
     ] = await Promise.all([
       supabase.from("profiles").select("*").order("display_name"),
@@ -75,6 +79,7 @@ export function WorkspaceTabs() {
       supabase.from("songs").select("*").order("title"),
       supabase.from("setlists").select("*").order("created_at", { ascending: false }),
       supabase.from("setlist_items").select("*"),
+      supabase.from("rehearsals").select("*").order("date", { ascending: true }),
       supabase.from("activity_log").select("*").order("created_at", { ascending: false }).limit(300),
     ]);
 
@@ -87,6 +92,7 @@ export function WorkspaceTabs() {
       songError ??
       setlistError ??
       setlistItemError ??
+      rehearsalError ??
       activityError;
 
     if (firstError) {
@@ -100,6 +106,7 @@ export function WorkspaceTabs() {
       setSongs(songData ?? []);
       setSetlists(setlistData ?? []);
       setSetlistItems(setlistItemData ?? []);
+      setRehearsals(rehearsalData ?? []);
       setActivities(activityData ?? []);
       setError(null);
     }
@@ -188,6 +195,18 @@ export function WorkspaceTabs() {
           songs={songs}
           setlists={setlists}
           setlistItems={setlistItems}
+          userId={user.id}
+          onWorkspaceRefresh={refreshWorkspaceData}
+        />
+      </section>
+
+      <section className={activeTab === "rehearsals" ? "block space-y-4" : "hidden"}>
+        <section className="panel p-4">
+          <h2 className="text-lg font-semibold">Rehearsals</h2>
+          <p className="mt-1 text-sm text-slate-400">Schedule and track band practices.</p>
+        </section>
+        <RehearsalScheduler
+          rehearsals={rehearsals}
           userId={user.id}
           onWorkspaceRefresh={refreshWorkspaceData}
         />

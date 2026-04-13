@@ -4,6 +4,7 @@ export const APP_TABS = [
   { id: "gigcheck", route: "/gigcheck", label: "Gig Check" },
   { id: "songs", route: "/songs", label: "Songs" },
   { id: "setlists", route: "/setlists", label: "Setlists" },
+  { id: "rehearsals", route: "/rehearsals", label: "Rehearsals" },
   { id: "activity", route: "/activity", label: "Activity" },
 ] as const;
 

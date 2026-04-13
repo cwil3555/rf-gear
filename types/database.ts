@@ -64,6 +64,18 @@ export interface SetlistItem {
   position: number;
 }
 
+export interface Rehearsal {
+  id: number;
+  title: string;
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string | null;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+}
+
 export interface ActivityLog {
   id: number;
   user_id: string;
@@ -193,6 +205,20 @@ export interface Database {
           },
         ];
       };
+      rehearsals: {
+        Row: Rehearsal;
+        Insert: Omit<Rehearsal, "id" | "created_at"> & { created_at?: string };
+        Update: Partial<Omit<Rehearsal, "id" | "created_at">>;
+        Relationships: [
+          {
+            foreignKeyName: "rehearsals_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       activity_log: {
         Row: ActivityLog;
         Insert: Omit<ActivityLog, "id" | "created_at"> & { created_at?: string };
@@ -219,4 +245,5 @@ export type GigGearStatusRow = Database["public"]["Tables"]["gig_gear_status"]["
 export type SongRow = Database["public"]["Tables"]["songs"]["Row"];
 export type SetlistRow = Database["public"]["Tables"]["setlists"]["Row"];
 export type SetlistItemRow = Database["public"]["Tables"]["setlist_items"]["Row"];
+export type RehearsalRow = Database["public"]["Tables"]["rehearsals"]["Row"];
 export type ActivityLogRow = Database["public"]["Tables"]["activity_log"]["Row"];

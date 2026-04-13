@@ -295,6 +295,31 @@ create policy "authenticated users can mutate activity"
   using (true)
   with check (true);
 
+-- Rehearsals
+create table if not exists public.rehearsals (
+  id bigint generated always as identity primary key,
+  title text not null,
+  date date not null,
+  start_time time,
+  end_time time,
+  location text,
+  notes text,
+  created_by uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+alter table public.rehearsals enable row level security;
+
+create policy "authenticated users can read rehearsals"
+  on public.rehearsals for select
+  to authenticated
+  using (true);
+create policy "authenticated users can mutate rehearsals"
+  on public.rehearsals for all
+  to authenticated
+  using (true)
+  with check (true);
+
 -- Realtime publication setup for gig check statuses.
 do $$
 begin
