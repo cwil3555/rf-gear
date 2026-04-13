@@ -34,6 +34,8 @@ export function getSupabaseClient() {
   return browserClient;
 }
 
+export const supabase = getSupabaseClient();
+
 export function createServerSupabaseClient() {
   const { url, key } = getEnv();
   return createClient(url, key, {

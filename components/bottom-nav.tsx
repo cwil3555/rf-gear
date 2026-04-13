@@ -1,13 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { APP_TABS, DEFAULT_TAB_ID, type AppTabId } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 export function BottomNav() {
-  const pathname = usePathname();
   const [activeHashTab, setActiveHashTab] = useState<AppTabId>(DEFAULT_TAB_ID);
 
   useEffect(() => {
@@ -23,16 +21,11 @@ export function BottomNav() {
   }, []);
 
   const handleTabClick = (tabId: AppTabId) => {
-    if (pathname !== "/gear") {
-      window.location.replace(`/gear#${tabId}`);
-      return;
-    }
-
     setActiveHashTab(tabId);
     window.history.replaceState(
       window.history.state,
       "",
-      `${window.location.pathname}#${tabId}`,
+      `${window.location.pathname}${window.location.search}#${tabId}`,
     );
     window.dispatchEvent(
       new CustomEvent<AppTabId>("workspace-tab-select", {
@@ -45,10 +38,7 @@ export function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/70 bg-slate-950/95 backdrop-blur">
       <ul className="mx-auto grid max-w-3xl grid-cols-5">
         {APP_TABS.map((tab) => {
-          const active =
-            pathname === "/gear"
-              ? activeHashTab === tab.id
-              : pathname === tab.route || pathname.startsWith(`${tab.route}/`);
+          const active = activeHashTab === tab.id;
 
           return (
             <li key={tab.id}>

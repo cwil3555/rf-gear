@@ -1,5 +1,7 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { AppShell } from "@/components/app-shell";
 
 export default function RootPage() {
-  redirect("/gear");
+  return <AppShell />;
 }

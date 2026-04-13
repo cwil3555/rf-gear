@@ -1,144 +1,98 @@
 "use client";
 
-import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
-import { createBrowserClient } from "@/lib/supabase";
-import { COLOR_PALETTE } from "@/lib/constants";
+import { useState } from "react";
 import { useAuth } from "./auth-provider";
 
-type AuthMode = "login" | "signup";
+const COLORS = [
+  { name: "Red", value: "#ef4444" },
+  { name: "Blue", value: "#3b82f6" },
+  { name: "Green", value: "#22c55e" },
+  { name: "Orange", value: "#f97316" },
+  { name: "Purple", value: "#a855f7" },
+  { name: "Teal", value: "#14b8a6" },
+];
 
-interface AuthFormProps {
-  mode: AuthMode;
-}
-
-export function AuthForm({ mode }: AuthFormProps) {
-  const { loading } = useAuth();
-  const supabase = useMemo(() => createBrowserClient(), []);
+export function AuthForm() {
+  const { signIn, signUp } = useAuth();
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [color, setColor] = useState(COLORS[0].value);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const isSignup = mode === "signup";
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    setMessage(null);
-    setIsLoading(true);
-
-    if (isSignup && displayName.trim().length < 2) {
-      setError("Display name must be at least 2 characters.");
-      setIsLoading(false);
-      return;
-    }
-
-    if (isSignup) {
-      const { data: existingProfiles } = await supabase.from("profiles").select("color");
-      const taken = new Set((existingProfiles ?? []).map((entry: { color: string }) => entry.color.toLowerCase()));
-      const color =
-        COLOR_PALETTE.find((candidate) => !taken.has(candidate.toLowerCase())) ??
-        COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];
-      const { error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            display_name: displayName.trim(),
-            color
-          }
-        }
-      });
-
-      if (signUpError) {
-        setError(signUpError.message);
-      } else {
-        setMessage("Account created. You can now log in.");
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    if (mode === "login") {
+      const r = await signIn(email, password);
+      if (r.error) {
+        setError(r.error);
+        setLoading(false);
       }
     } else {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password
-      });
-
-      if (signInError) {
-        setError(signInError.message);
-      } else {
-        setMessage("Login successful. Preparing workspace...");
+      const r = await signUp(email, password, displayName, color);
+      if (r.error) {
+        setError(r.error);
+        setLoading(false);
       }
     }
-
-    setIsLoading(false);
-  };
+  }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl shadow-black/30">
-      <h1 className="text-xl font-semibold text-slate-100">Running From Gear</h1>
-      <p className="mt-1 text-sm text-slate-400">{isSignup ? "Create your band member account." : "Log in to your band workspace."}</p>
-
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <div>
-          <label className="mb-1 block text-sm text-slate-300" htmlFor="email">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            className="input-field"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm text-slate-300" htmlFor="password">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            className="input-field"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={6}
-          />
-        </div>
-
-        {isSignup ? (
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
+      <div className="panel p-8 w-full max-w-md">
+        <h1 className="text-2xl font-bold text-white mb-1">Running From Gear</h1>
+        <p className="text-slate-400 mb-6">
+          {mode === "login" ? "Log in to your band workspace." : "Create your band member account."}
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm text-slate-300" htmlFor="display-name">
-              Display Name
-            </label>
-            <input
-              id="display-name"
-              type="text"
-              className="input-field"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              required
-            />
+            <label className="text-sm text-slate-300 block mb-1">Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="input-field" />
           </div>
-        ) : null}
-
-        {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-        {message ? <p className="text-sm text-emerald-300">{message}</p> : null}
-
-        <button type="submit" className="btn-primary w-full" disabled={isLoading || loading}>
-          {isLoading ? "Please wait..." : isSignup ? "Create account" : "Log in"}
-        </button>
-      </form>
-
-      <p className="mt-4 text-center text-sm text-slate-400">
-        {isSignup ? "Already have an account?" : "Need an account?"}{" "}
-        <Link className="font-medium text-sky-300 hover:text-sky-200" href={isSignup ? "/login" : "/signup"}>
-          {isSignup ? "Log in" : "Sign up"}
-        </Link>
-      </p>
+          <div>
+            <label className="text-sm text-slate-300 block mb-1">Password</label>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="input-field" />
+          </div>
+          {mode === "signup" && (
+            <>
+              <div>
+                <label className="text-sm text-slate-300 block mb-1">Display Name</label>
+                <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required className="input-field" />
+              </div>
+              <div>
+                <label className="text-sm text-slate-300 block mb-1">Your Color</label>
+                <div className="flex gap-3">
+                  {COLORS.map((c) => (
+                    <button key={c.value} type="button" onClick={() => setColor(c.value)}
+                      className={`w-8 h-8 rounded-full border-2 transition ${color === c.value ? "border-white scale-110" : "border-transparent"}`}
+                      style={{ backgroundColor: c.value }} title={c.name} />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+          {error && <p className="text-rose-400 text-sm">{error}</p>}
+          <button type="submit" disabled={loading} className="btn-primary w-full">
+            {loading ? "Please wait..." : mode === "login" ? "Log in" : "Create account"}
+          </button>
+        </form>
+        <p className="text-slate-400 text-sm text-center mt-4">
+          {mode === "login" ? "Need an account? " : "Already have an account? "}
+          <button
+            onClick={() => {
+              setMode(mode === "login" ? "signup" : "login");
+              setError("");
+            }}
+            className="text-sky-400 font-semibold hover:underline"
+          >
+            {mode === "login" ? "Sign up" : "Log in"}
+          </button>
+        </p>
+      </div>
     </div>
   );
 }
