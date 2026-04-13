@@ -23,7 +23,7 @@ interface StatusRowWithMarker extends GigGearStatusRow {
   marker: ProfileRow | null;
 }
 
-const statusCycle: GearStatus[] = ["missing", "not_needed", "found", "loaded"];
+const statusOptions: GearStatus[] = ["missing", "not_needed", "found", "loaded"];
 
 const statusLabel: Record<GearStatus, string> = {
   missing: "❌ Missing",
@@ -55,6 +55,7 @@ export function LoadoutBoard({
   const [localActiveGig, setLocalActiveGig] = useState<GigRow | null>(activeGig);
   const [newGig, setNewGig] = useState({ name: "", venue: "", date: "", notes: "" });
   const [error, setError] = useState<string | null>(null);
+  const [openStatusItemId, setOpenStatusItemId] = useState<number | null>(null);
   const [statuses, setStatuses] = useState<StatusRowWithMarker[]>(() =>
     statusRows.map((row) => ({
       ...row,
@@ -131,6 +132,24 @@ export function LoadoutBoard({
     };
   }, [localActiveGig, members, supabase]);
 
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest("[data-status-menu-container='true']")) {
+        return;
+      }
+      setOpenStatusItemId(null);
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+    };
+  }, []);
+
   async function createGig() {
     if (!newGig.name.trim() || !newGig.venue.trim() || !newGig.date) return;
     setError(null);
@@ -193,13 +212,15 @@ export function LoadoutBoard({
     await onWorkspaceRefresh?.();
   }
 
-  async function cycleStatus(item: GearItemRow) {
+  async function setStatus(item: GearItemRow, nextStatus: GearStatus) {
     if (!localActiveGig) return;
     setError(null);
     const current = statusByItem.get(item.id);
-    const currentIndex = current ? statusCycle.indexOf(current.status) : 0;
-    const nextStatus = statusCycle[(currentIndex + 1) % statusCycle.length];
     const previousStatus = current?.status ?? "missing";
+    if (previousStatus === nextStatus) {
+      setOpenStatusItemId(null);
+      return;
+    }
 
     const payload = {
       gig_id: localActiveGig.id,
@@ -231,7 +252,7 @@ export function LoadoutBoard({
       entityName: item.name,
       details: `Status changed from ${previousStatus} to ${nextStatus} for ${localActiveGig.name}`,
     });
-    await onWorkspaceRefresh?.();
+    setOpenStatusItemId(null);
   }
 
   const progress = requiredItemCount > 0 ? Math.round((loadedCount / requiredItemCount) * 100) : 0;
@@ -341,20 +362,58 @@ export function LoadoutBoard({
               const status = statusByItem.get(item.id);
               const currentStatus = status?.status ?? "missing";
               return (
-                <button
+                <article
                   key={item.id}
-                  type="button"
-                  className={`w-full rounded-xl border p-3 text-left ${statusStyles[currentStatus]}`}
-                  onClick={() => void cycleStatus(item)}
+                  data-status-menu-container="true"
+                  className={`relative w-full rounded-xl border p-3 text-left ${statusStyles[currentStatus]}`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">{item.name}</p>
-                      <p className="text-xs uppercase tracking-wide">{statusLabel[currentStatus]}</p>
+                  <button
+                    type="button"
+                    className="w-full text-left"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setOpenStatusItemId((prev) => (prev === item.id ? null : item.id));
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">{item.name}</p>
+                        <p className="text-xs uppercase tracking-wide">{statusLabel[currentStatus]}</p>
+                      </div>
+                      {status?.marker ? <MemberBadge profile={status.marker} /> : <span className="text-xs text-slate-200">Tap to set status</span>}
                     </div>
-                    {status?.marker ? <MemberBadge profile={status.marker} /> : <span className="text-xs text-slate-200">Tap to update</span>}
-                  </div>
-                </button>
+                  </button>
+
+                  {openStatusItemId === item.id ? (
+                    <div className="absolute left-3 right-3 top-[calc(100%+0.35rem)] z-20 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-xl shadow-black/40">
+                      <div className="space-y-1">
+                        {statusOptions.map((option) => {
+                          const isActive = option === currentStatus;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
+                                isActive
+                                  ? "bg-slate-700 text-white"
+                                  : "text-slate-200 hover:bg-slate-800"
+                              }`}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                void setStatus(item, option);
+                              }}
+                            >
+                              <span>{statusLabel[option]}</span>
+                              {isActive ? <span className="text-xs text-sky-300">Current</span> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
               );
             })}
             {visibleItems.length === 0 ? (
